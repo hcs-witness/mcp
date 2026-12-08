@@ -1,8 +1,44 @@
-import { createServer, type Server, type ServerResponse } from "node:http";
+import {
+  createServer,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse,
+} from "node:http";
+import type { Socket } from "node:net";
 
 export interface RecordedRequest {
   method: string;
   url: string;
+  body: string;
+  authorization?: string;
+  accept?: string;
+  contentType?: string;
+  idempotencyKey?: string;
+  userAgent?: string;
+}
+
+export type FakeWitnessBehavior = { delayMs?: number } & (
+  | {
+      kind: "json";
+      status: number;
+      body: unknown;
+      contentType?: string;
+      headers?: Record<string, string>;
+    }
+  | {
+      kind: "raw";
+      status: number;
+      body: string;
+      contentType: string;
+      headers?: Record<string, string>;
+    }
+  | { kind: "redirect"; location: string }
+  | { kind: "hang" }
+  | { kind: "destroy" }
+);
+
+export interface FakeWitnessApiOptions {
+  readonly routes?: Readonly<Record<string, FakeWitnessBehavior>>;
 }
 
 export interface FakeWitnessApi {
@@ -16,12 +52,26 @@ function sendJson(
   statusCode: number,
   body: unknown,
   contentType = "application/json",
+  headers: Record<string, string> = {},
 ): void {
   response.writeHead(statusCode, {
     "content-type": contentType,
     "cache-control": "no-store",
+    ...headers,
   });
   response.end(JSON.stringify(body));
+}
+
+function problemDetails(status: number, code: string, title: string): unknown {
+  return {
+    type: "about:blank",
+    title,
+    status,
+    detail: "fake detailed problem information",
+    instance: "/v1/fake",
+    request_id: "fake-request-id",
+    code,
+  };
 }
 
 function listen(server: Server): Promise<void> {
@@ -34,8 +84,14 @@ function listen(server: Server): Promise<void> {
   });
 }
 
-function closeServer(server: Server): Promise<void> {
+function closeServer(
+  server: Server,
+  timers: ReadonlySet<NodeJS.Timeout>,
+): Promise<void> {
   return new Promise((resolve, reject) => {
+    for (const timer of timers) {
+      clearTimeout(timer);
+    }
     server.close((error) => {
       if (error instanceof Error) {
         reject(error);
@@ -43,39 +99,135 @@ function closeServer(server: Server): Promise<void> {
         resolve();
       }
     });
+    server.closeAllConnections();
   });
 }
 
-export async function startFakeWitnessApi(): Promise<FakeWitnessApi> {
-  const requests: RecordedRequest[] = [];
-  const server = createServer((request, response) => {
-    requests.push({
-      method: request.method ?? "",
-      url: request.url ?? "",
-    });
+async function readRequestBody(request: IncomingMessage): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of request as AsyncIterable<Uint8Array>) {
+    chunks.push(Buffer.from(chunk));
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
 
-    if (request.method === "GET" && request.url === "/health/live") {
-      sendJson(response, 200, { status: "ok" });
+function executeBehavior(
+  behavior: FakeWitnessBehavior,
+  request: IncomingMessage,
+  response: ServerResponse,
+  timers: Set<NodeJS.Timeout>,
+): void {
+  const respond = (): void => {
+    if (behavior.kind === "json") {
+      sendJson(
+        response,
+        behavior.status,
+        behavior.body,
+        behavior.contentType ?? "application/json",
+        behavior.headers ?? {},
+      );
       return;
     }
+    if (behavior.kind === "raw") {
+      response.writeHead(behavior.status, {
+        "content-type": behavior.contentType,
+        "cache-control": "no-store",
+        ...(behavior.headers ?? {}),
+      });
+      response.end(behavior.body);
+      return;
+    }
+    if (behavior.kind === "redirect") {
+      response.writeHead(302, { location: behavior.location });
+      response.end();
+      return;
+    }
+    if (behavior.kind === "destroy") {
+      request.socket.destroy();
+      return;
+    }
+    // kind "hang" : aucune réponse, pour vérifier l'échec fermé sur délai.
+  };
 
-    sendJson(
-      response,
-      404,
-      {
-        type: "about:blank",
-        title: "Not Found",
-        status: 404,
-        code: "NOT_FOUND",
-      },
-      "application/problem+json",
-    );
+  if (behavior.delayMs === undefined) {
+    respond();
+    return;
+  }
+  const timer = setTimeout(() => {
+    timers.delete(timer);
+    respond();
+  }, behavior.delayMs);
+  timers.add(timer);
+}
+
+function recordRequest(
+  request: IncomingMessage,
+  body: string,
+): RecordedRequest {
+  const recorded: RecordedRequest = {
+    method: request.method ?? "",
+    url: request.url ?? "",
+    body,
+  };
+  if (typeof request.headers.authorization === "string") {
+    recorded.authorization = request.headers.authorization;
+  }
+  if (typeof request.headers.accept === "string") {
+    recorded.accept = request.headers.accept;
+  }
+  if (typeof request.headers["content-type"] === "string") {
+    recorded.contentType = request.headers["content-type"];
+  }
+  if (typeof request.headers["idempotency-key"] === "string") {
+    recorded.idempotencyKey = request.headers["idempotency-key"];
+  }
+  if (typeof request.headers["user-agent"] === "string") {
+    recorded.userAgent = request.headers["user-agent"];
+  }
+  return recorded;
+}
+
+export async function startFakeWitnessApi(
+  options: FakeWitnessApiOptions = {},
+): Promise<FakeWitnessApi> {
+  const requests: RecordedRequest[] = [];
+  const routes = new Map(Object.entries(options.routes ?? {}));
+  const timers = new Set<NodeJS.Timeout>();
+  const sockets = new Set<Socket>();
+
+  const server = createServer((request, response) => {
+    void readRequestBody(request)
+      .then((body) => {
+        requests.push(recordRequest(request, body));
+        const routeKey = `${request.method ?? ""} ${request.url ?? ""}`;
+        const behavior =
+          routes.get(routeKey) ??
+          (routeKey === "GET /health/live"
+            ? { kind: "json" as const, status: 200, body: { status: "ok" } }
+            : {
+                kind: "json" as const,
+                status: 404,
+                body: problemDetails(404, "NOT_FOUND", "Not Found"),
+                contentType: "application/problem+json",
+              });
+        executeBehavior(behavior, request, response, timers);
+      })
+      .catch(() => {
+        request.socket.destroy();
+      });
+  });
+
+  server.on("connection", (socket) => {
+    sockets.add(socket);
+    socket.on("close", () => {
+      sockets.delete(socket);
+    });
   });
 
   await listen(server);
   const address = server.address();
   if (address === null || typeof address === "string") {
-    await closeServer(server);
+    await closeServer(server, timers);
     throw new Error("fake Witness API did not bind to a TCP port");
   }
   const port = address.port;
@@ -83,6 +235,23 @@ export async function startFakeWitnessApi(): Promise<FakeWitnessApi> {
   return {
     url: `http://127.0.0.1:${String(port)}`,
     requests,
-    close: () => closeServer(server),
+    close: () => closeServer(server, timers),
+  };
+}
+
+export function fakeProblemBehavior(
+  status: number,
+  code: string,
+  title: string,
+  retryAfterSeconds?: number,
+): FakeWitnessBehavior {
+  return {
+    kind: "json",
+    status,
+    body: problemDetails(status, code, title),
+    contentType: "application/problem+json",
+    ...(retryAfterSeconds === undefined
+      ? {}
+      : { headers: { "retry-after": String(retryAfterSeconds) } }),
   };
 }

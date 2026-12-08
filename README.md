@@ -17,8 +17,9 @@ récupère et vérifie la preuve lui-même avant d'agir. Aucun lien d'approbatio
 ne doit apparaître dans une sortie MCP ; les demandes créées utiliseront la
 remise par e-mail de Witness.
 
-Ce squelette du lot A3.1 contient seulement la chaîne de construction, les
-contrats de surface, une fausse API locale de test et les contrôles de
-publication préparatoires. Les deux outils ne sont pas encore enregistrés.
+L'état actuel contient la chaîne de construction, les contrats de surface, la
+validation stricte de la configuration, un client HTTP Witness borné et testé
+contre une fausse API locale, ainsi que les contrôles de publication
+préparatoires. Les deux outils ne sont pas encore enregistrés.
 
 Licence : Apache-2.0.

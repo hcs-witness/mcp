@@ -10,7 +10,12 @@ describe("fake Witness API", () => {
 
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({ status: "ok" });
-      expect(api.requests).toEqual([{ method: "GET", url: "/health/live" }]);
+      expect(api.requests).toHaveLength(1);
+      expect(api.requests[0]).toMatchObject({
+        method: "GET",
+        url: "/health/live",
+        body: "",
+      });
     } finally {
       await api.close();
     }
