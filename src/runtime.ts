@@ -1,5 +1,5 @@
 import type { WitnessConfig } from "./config.js";
-import { createWitnessMcpServer } from "./server-factory.js";
+import { createWitnessMcpServer } from "./mcp.js";
 import { createWitnessClient, type WitnessClient } from "./witness-client.js";
 import type { McpServer } from "@modelcontextprotocol/server";
 
@@ -9,8 +9,12 @@ export interface WitnessRuntime {
 }
 
 export function createWitnessRuntime(config: WitnessConfig): WitnessRuntime {
+  const witnessClient = createWitnessClient(config);
   return {
-    server: createWitnessMcpServer(),
-    witnessClient: createWitnessClient(config),
+    server: createWitnessMcpServer({
+      witnessClient,
+      allowedSubjects: config.allowedSubjects,
+    }),
+    witnessClient,
   };
 }

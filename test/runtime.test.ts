@@ -22,6 +22,9 @@ describe("createWitnessRuntime", () => {
     expect(typeof runtime.witnessClient.getBatch).toBe("function");
     expect(
       runtime.server.toolInputSchemaJson("request_human_approval"),
+    ).toBeDefined();
+    expect(
+      runtime.server.toolInputSchemaJson("wait_for_approval_decision"),
     ).toBeUndefined();
   });
 });

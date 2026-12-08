@@ -32,6 +32,10 @@ export type FakeWitnessBehavior = { delayMs?: number } & (
       contentType: string;
       headers?: Record<string, string>;
     }
+  | {
+      kind: "idempotent-create";
+      body: unknown;
+    }
   | { kind: "redirect"; location: string }
   | { kind: "hang" }
   | { kind: "destroy" }
@@ -116,6 +120,8 @@ function executeBehavior(
   request: IncomingMessage,
   response: ServerResponse,
   timers: Set<NodeJS.Timeout>,
+  body: string,
+  idempotencyStore: Map<string, { requestBody: string; responseBody: unknown }>,
 ): void {
   const respond = (): void => {
     if (behavior.kind === "json") {
@@ -135,6 +141,40 @@ function executeBehavior(
         ...(behavior.headers ?? {}),
       });
       response.end(behavior.body);
+      return;
+    }
+    if (behavior.kind === "idempotent-create") {
+      const key = request.headers["idempotency-key"];
+      if (typeof key !== "string") {
+        sendJson(
+          response,
+          400,
+          problemDetails(400, "IDEMPOTENCY_KEY_REQUIRED", "Bad Request"),
+          "application/problem+json",
+        );
+        return;
+      }
+      const existing = idempotencyStore.get(key);
+      if (existing !== undefined && existing.requestBody !== body) {
+        sendJson(
+          response,
+          422,
+          problemDetails(
+            422,
+            "IDEMPOTENCY_KEY_REUSED",
+            "Unprocessable Content",
+          ),
+          "application/problem+json",
+        );
+        return;
+      }
+      if (existing === undefined) {
+        idempotencyStore.set(key, {
+          requestBody: body,
+          responseBody: behavior.body,
+        });
+      }
+      sendJson(response, 201, existing?.responseBody ?? behavior.body);
       return;
     }
     if (behavior.kind === "redirect") {
@@ -193,6 +233,10 @@ export async function startFakeWitnessApi(
   const requests: RecordedRequest[] = [];
   const routes = new Map(Object.entries(options.routes ?? {}));
   const timers = new Set<NodeJS.Timeout>();
+  const idempotencyStore = new Map<
+    string,
+    { requestBody: string; responseBody: unknown }
+  >();
   const sockets = new Set<Socket>();
 
   const server = createServer((request, response) => {
@@ -210,7 +254,14 @@ export async function startFakeWitnessApi(
                 body: problemDetails(404, "NOT_FOUND", "Not Found"),
                 contentType: "application/problem+json",
               });
-        executeBehavior(behavior, request, response, timers);
+        executeBehavior(
+          behavior,
+          request,
+          response,
+          timers,
+          body,
+          idempotencyStore,
+        );
       })
       .catch(() => {
         request.socket.destroy();

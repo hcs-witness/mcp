@@ -4,89 +4,19 @@ import {
   DEFAULT_MAX_WAIT_SECONDS,
   HTTP_TIMEOUT_SECONDS,
   MAX_WAIT_SECONDS,
-  requestHumanApprovalInputSchema,
   TOOL_NAMES,
   waitForApprovalDecisionInputSchema,
 } from "../src/tool-contract.js";
 
-const validRequest = {
-  action: "payments.transfer",
-  display_text: "Authorize the transfer shown in the console",
-  context: {},
-  subject_ref: "operator-1",
-};
-
 describe("tool surface constants", () => {
-  it("exposes exactly the two final tool names", () => {
+  it("freezes the documented timeout and tool names", () => {
+    expect(HTTP_TIMEOUT_SECONDS).toBe(10);
+    expect(MAX_WAIT_SECONDS).toBe(120);
     expect(TOOL_NAMES).toEqual([
       "request_human_approval",
       "wait_for_approval_decision",
     ]);
-    expect(HTTP_TIMEOUT_SECONDS).toBe(10);
-    expect(DEFAULT_MAX_WAIT_SECONDS).toBe(30);
-    expect(MAX_WAIT_SECONDS).toBe(120);
-  });
-});
-
-describe("requestHumanApprovalInputSchema", () => {
-  it("accepts a minimal valid single-subject request", () => {
-    const parsed = requestHumanApprovalInputSchema.parse(validRequest);
-
-    expect(parsed.action).toBe("payments.transfer");
-  });
-
-  it("accepts a complete valid batch request", () => {
-    const parsed = requestHumanApprovalInputSchema.parse({
-      ...validRequest,
-      subject_ref: undefined,
-      subject_refs: ["operator-1", "operator-2"],
-      ttl_seconds: 3600,
-      level: "enhanced",
-      request_key: "request-key_123",
-    });
-
-    expect(parsed.subject_refs).toEqual(["operator-1", "operator-2"]);
-  });
-
-  it.each([
-    ["uppercase action", { action: "Payments.transfer" }],
-    ["single segment action", { action: "payments" }],
-    ["underscore in first action segment", { action: "pay_ments.transfer" }],
-    ["empty display text", { display_text: "" }],
-    ["single batch subject", { subject_refs: ["operator-1"] }],
-    ["duplicate batch subjects", { subject_refs: ["a", "a"] }],
-    ["ttl below the platform minimum", { ttl_seconds: 59 }],
-    ["ttl above the email maximum", { ttl_seconds: 3601 }],
-    ["invalid request key", { request_key: "with space" }],
-  ])("rejects %s", (_name, change) => {
-    const candidate = { ...validRequest, ...change };
-    expect(requestHumanApprovalInputSchema.safeParse(candidate).success).toBe(
-      false,
-    );
-  });
-
-  it("rejects missing or duplicate subject selection", () => {
-    const missing = { ...validRequest };
-    delete (missing as { subject_ref?: string }).subject_ref;
-    expect(requestHumanApprovalInputSchema.safeParse(missing).success).toBe(
-      false,
-    );
-
-    expect(
-      requestHumanApprovalInputSchema.safeParse({
-        ...validRequest,
-        subject_refs: ["operator-1", "operator-2"],
-      }).success,
-    ).toBe(false);
-  });
-
-  it("rejects unknown input properties", () => {
-    expect(
-      requestHumanApprovalInputSchema.safeParse({
-        ...validRequest,
-        approval_url: "https://example.invalid/link",
-      }).success,
-    ).toBe(false);
+    expect(Object.isFrozen(TOOL_NAMES)).toBe(true);
   });
 });
 

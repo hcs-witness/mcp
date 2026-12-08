@@ -84,7 +84,7 @@ describe("runStartup", () => {
     const result = runCaptured(validEnvironment());
 
     expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain("approval tools are not implemented yet");
+    expect(result.stderr).toContain("stdio transport is not implemented yet");
     expect(result.stderr).not.toContain(CANARY_KEY);
     expect(result.stderr).not.toContain("operator-1");
   });

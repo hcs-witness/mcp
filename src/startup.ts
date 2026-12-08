@@ -24,7 +24,7 @@ export function runStartup(
 
   createWitnessRuntime(config);
   writeStderr(
-    "hcs-witness-mcp: development skeleton; approval tools are not implemented yet\n",
+    "hcs-witness-mcp: development skeleton; stdio transport is not implemented yet\n",
   );
   return 1;
 }
