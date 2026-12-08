@@ -13,6 +13,7 @@ describe("projectToolError", () => {
     expect(LOCAL_ERROR_CODES).toEqual([
       "SUBJECT_NOT_ALLOWED",
       "INVALID_SUBJECT_SELECTION",
+      "INVALID_ID_SELECTION",
       "CONFIG_INVALID",
       "PLATFORM_UNREACHABLE",
       "PLATFORM_TIMEOUT",

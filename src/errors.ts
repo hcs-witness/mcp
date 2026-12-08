@@ -1,6 +1,7 @@
 export const LOCAL_ERROR_CODES = Object.freeze([
   "SUBJECT_NOT_ALLOWED",
   "INVALID_SUBJECT_SELECTION",
+  "INVALID_ID_SELECTION",
   "CONFIG_INVALID",
   "PLATFORM_UNREACHABLE",
   "PLATFORM_TIMEOUT",
@@ -19,6 +20,7 @@ export interface ToolErrorProjection {
 const LOCAL_ERROR_TITLES: Readonly<Record<LocalErrorCode, string>> = {
   SUBJECT_NOT_ALLOWED: "Subject is not allowed.",
   INVALID_SUBJECT_SELECTION: "Invalid subject selection.",
+  INVALID_ID_SELECTION: "Invalid identifier selection.",
   CONFIG_INVALID: "Invalid configuration.",
   PLATFORM_UNREACHABLE: "Witness platform is unreachable.",
   PLATFORM_TIMEOUT: "Witness platform request timed out.",

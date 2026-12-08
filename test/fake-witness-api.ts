@@ -39,6 +39,7 @@ export type FakeWitnessBehavior = { delayMs?: number } & (
   | { kind: "redirect"; location: string }
   | { kind: "hang" }
   | { kind: "destroy" }
+  | { kind: "sequence"; steps: readonly FakeWitnessBehavior[] }
 );
 
 export interface FakeWitnessApiOptions {
@@ -122,7 +123,28 @@ function executeBehavior(
   timers: Set<NodeJS.Timeout>,
   body: string,
   idempotencyStore: Map<string, { requestBody: string; responseBody: unknown }>,
+  sequenceState?: { callIndex: number },
 ): void {
+  if (behavior.kind === "sequence") {
+    const index = Math.min(
+      sequenceState?.callIndex ?? 0,
+      behavior.steps.length - 1,
+    );
+    const step = behavior.steps[index];
+    if (step === undefined) {
+      throw new Error("sequence behavior without steps");
+    }
+    executeBehavior(
+      step,
+      request,
+      response,
+      timers,
+      body,
+      idempotencyStore,
+      sequenceState,
+    );
+    return;
+  }
   const respond = (): void => {
     if (behavior.kind === "json") {
       sendJson(
@@ -238,6 +260,7 @@ export async function startFakeWitnessApi(
     { requestBody: string; responseBody: unknown }
   >();
   const sockets = new Set<Socket>();
+  const callCounts = new Map<string, number>();
 
   const server = createServer((request, response) => {
     void readRequestBody(request)
@@ -254,6 +277,8 @@ export async function startFakeWitnessApi(
                 body: problemDetails(404, "NOT_FOUND", "Not Found"),
                 contentType: "application/problem+json",
               });
+        const callIndex = callCounts.get(routeKey) ?? 0;
+        callCounts.set(routeKey, callIndex + 1);
         executeBehavior(
           behavior,
           request,
@@ -261,6 +286,7 @@ export async function startFakeWitnessApi(
           timers,
           body,
           idempotencyStore,
+          { callIndex },
         );
       })
       .catch(() => {

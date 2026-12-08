@@ -24,8 +24,19 @@ export const requestHumanApprovalInputSchema = z
     action: actionSchema,
     display_text: z.string().min(1).max(500),
     context: z.record(z.string(), z.unknown()),
-    subject_ref: subjectRefSchema.optional(),
-    subject_refs: z.array(subjectRefSchema).min(2).max(5).optional(),
+    subject_ref: subjectRefSchema
+      .optional()
+      .describe(
+        "Reference of the single deciding subject; exactly one of subject_ref or subject_refs is required.",
+      ),
+    subject_refs: z
+      .array(subjectRefSchema)
+      .min(2)
+      .max(5)
+      .optional()
+      .describe(
+        "References of the batch deciding subjects; exactly one of subject_ref or subject_refs is required.",
+      ),
     ttl_seconds: z.number().int().min(60).max(3600).optional(),
     level: z.enum(["standard", "enhanced"]).optional(),
     request_key: z

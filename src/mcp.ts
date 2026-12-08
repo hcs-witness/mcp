@@ -1,6 +1,8 @@
 import { McpServer } from "@modelcontextprotocol/server";
 
+import type { PollTiming } from "./polling.js";
 import { registerRequestHumanApprovalTool } from "./tools/request-human-approval.js";
+import { registerWaitForApprovalDecisionTool } from "./tools/wait-for-approval-decision.js";
 import { PACKAGE_VERSION } from "./version.js";
 import type { WitnessClient } from "./witness-client.js";
 
@@ -10,6 +12,7 @@ export const MCP_SERVER_VERSION = PACKAGE_VERSION;
 export interface WitnessMcpServerDeps {
   readonly witnessClient: WitnessClient;
   readonly allowedSubjects: readonly string[];
+  readonly timing?: PollTiming;
 }
 
 export function createWitnessMcpServer(deps: WitnessMcpServerDeps): McpServer {
@@ -18,5 +21,9 @@ export function createWitnessMcpServer(deps: WitnessMcpServerDeps): McpServer {
     { capabilities: { tools: {} } },
   );
   registerRequestHumanApprovalTool(server, deps);
+  registerWaitForApprovalDecisionTool(server, {
+    witnessClient: deps.witnessClient,
+    ...(deps.timing === undefined ? {} : { timing: deps.timing }),
+  });
   return server;
 }

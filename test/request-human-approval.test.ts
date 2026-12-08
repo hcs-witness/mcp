@@ -96,8 +96,9 @@ describe("request_human_approval tool surface", () => {
         }[];
       };
 
-      expect(listed.tools.map((tool) => tool.name)).toEqual([
+      expect(listed.tools.map((tool) => tool.name).sort()).toEqual([
         "request_human_approval",
+        "wait_for_approval_decision",
       ]);
       const description = listed.tools[0]?.description ?? "";
       expect(description).toContain("A human decides alone");

@@ -44,6 +44,10 @@ export class McpTestClient {
   private nextId = 1;
   private readonly server: McpServer;
   public serverInfo: unknown;
+  public readonly notifications: {
+    readonly method: string;
+    readonly params?: unknown;
+  }[] = [];
 
   private constructor(server: McpServer, transport: InMemoryTransport) {
     this.server = server;
@@ -53,13 +57,49 @@ export class McpTestClient {
       if (typeof response.id === "number") {
         this.pending.get(response.id)?.(response);
         this.pending.delete(response.id);
+        return;
+      }
+      const notification = message as {
+        readonly method?: string;
+        readonly params?: unknown;
+      };
+      if (typeof notification.method === "string") {
+        this.notifications.push({
+          method: notification.method,
+          ...(notification.params === undefined
+            ? {}
+            : { params: notification.params }),
+        });
       }
     };
   }
 
-  static async connect(server: McpServer): Promise<McpTestClient> {
+  static async connect(
+    server: McpServer,
+    options: {
+      readonly failServerSend?: (message: {
+        readonly method?: string;
+      }) => boolean;
+    } = {},
+  ): Promise<McpTestClient> {
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair();
+    if (options.failServerSend !== undefined) {
+      const failServerSend = options.failServerSend;
+      const originalSend = serverTransport.send.bind(serverTransport);
+      serverTransport.send = ((
+        message: { readonly method?: string },
+        sendOptions?: unknown,
+      ) => {
+        if (failServerSend(message)) {
+          return Promise.reject(new Error("interrupted notification send"));
+        }
+        return originalSend(
+          message as Parameters<typeof originalSend>[0],
+          sendOptions as Parameters<typeof originalSend>[1],
+        );
+      }) as typeof serverTransport.send;
+    }
     await server.connect(serverTransport);
     const client = new McpTestClient(server, clientTransport);
     await clientTransport.start();
@@ -120,21 +160,54 @@ export class McpTestClient {
     return response.result;
   }
 
-  async callTool(name: string, args: unknown): Promise<ToolCallOutcome> {
-    const response = await this.request("tools/call", {
+  startCallTool(
+    name: string,
+    args: unknown,
+    meta?: Record<string, unknown>,
+  ): { readonly id: number; readonly outcome: Promise<ToolCallOutcome> } {
+    const id = this.nextId;
+    const params: Record<string, unknown> = {
       name,
       arguments: args,
-    });
-    if (response.error !== undefined) {
-      return { error: response.error };
-    }
-    return {
-      result: response.result as NonNullable<ToolCallOutcome["result"]>,
+      ...(meta === undefined ? {} : { _meta: meta }),
     };
+    const outcome = this.request("tools/call", params).then((response) => {
+      if (response.error !== undefined) {
+        return { error: response.error };
+      }
+      return {
+        result: response.result as NonNullable<ToolCallOutcome["result"]>,
+      };
+    });
+    return { id, outcome };
+  }
+
+  async callTool(
+    name: string,
+    args: unknown,
+    meta?: Record<string, unknown>,
+  ): Promise<ToolCallOutcome> {
+    return this.startCallTool(name, args, meta).outcome;
+  }
+
+  async cancelRequest(id: number, reason = "test cancellation"): Promise<void> {
+    await this.transport.send({
+      jsonrpc: "2.0",
+      method: "notifications/cancelled",
+      params: { requestId: id, reason },
+    });
+  }
+
+  async closeClientTransport(): Promise<void> {
+    await this.transport.close();
   }
 
   async close(): Promise<void> {
-    await this.transport.close();
+    try {
+      await this.transport.close();
+    } catch {
+      // Déjà fermé par closeClientTransport dans certains scénarios.
+    }
     await this.server.close();
   }
 }

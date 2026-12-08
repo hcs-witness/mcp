@@ -25,6 +25,6 @@ describe("createWitnessRuntime", () => {
     ).toBeDefined();
     expect(
       runtime.server.toolInputSchemaJson("wait_for_approval_decision"),
-    ).toBeUndefined();
+    ).toBeDefined();
   });
 });
