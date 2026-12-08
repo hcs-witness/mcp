@@ -1,0 +1,59 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-*"
+
+# Trusted publishing npm via OIDC : aucun jeton npm n'existe.
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: npm-release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: npm 11.5.1 exactly (trusted publishing)
+        run: |
+          npm install --global npm@11.5.1
+          test "$(npm --version)" = "11.5.1"
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run knip
+      - run: npm run build
+      - run: npm run test:cov
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm pack --dry-run
+      - name: tag matches package version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          pkg="$(node -p "require('./package.json').version")"
+          test "$tag" = "$pkg" || { echo "tag v$tag != version $pkg"; exit 1; }
+      - name: tagged commit is contained in main
+        run: |
+          git fetch --no-tags origin main:refs/remotes/origin/main
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main || {
+            echo "tagged commit is not an ancestor of main"
+            exit 1
+          }
+      - name: publish (trusted publishing + provenance)
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          dist_tag="latest"
+          case "$version" in
+            *-*) dist_tag="next" ;;
+          esac
+          echo "npm dist-tag: $dist_tag"
+          npm publish --provenance --tag "$dist_tag"

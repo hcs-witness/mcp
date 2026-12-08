@@ -1,6 +1,6 @@
 {
   "name": "@hcs-witness/mcp",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "description": "MCP server for requesting and tracking human approvals in HCS Witness.",
   "license": "Apache-2.0",
@@ -58,5 +58,7 @@
     "prettier": "3.10.1",
     "typescript": "6.0.3",
     "vitest": "5.1.1"
-  }
+  },
+  "homepage": "https://github.com/hcs-witness/mcp#readme",
+  "bugs": "https://github.com/hcs-witness/mcp/issues"
 }

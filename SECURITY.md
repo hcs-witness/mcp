@@ -2,8 +2,13 @@
 
 ## Versions supportées / Supported Versions
 
-Aucune version de `@hcs-witness/mcp` n'est publiée ni supportée pour
-l'instant. Cette section sera mise à jour avant la première release.
+| Version | Supportée                                |
+| ------- | ---------------------------------------- |
+| 1.x     | oui, à partir de la première publication |
+| < 1.0   | non                                      |
+
+No 1.x release is published yet. Once the first release is out, the 1.x
+line is supported and anything older is not.
 
 ## Signaler une vulnérabilité / Reporting a Vulnerability
 
