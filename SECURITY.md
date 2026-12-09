@@ -39,3 +39,7 @@ d'approbation, toute exposition d'un outil de décision humaine ou de preuve,
 tout contournement de la liste de sujets autorisés, toute persistance locale
 non documentée de données d'approbation, et toute faiblesse dans la chaîne de
 publication (provenance, trusted publishing).
+La toute première version d'un paquet est créée par un `npm stage publish`
+unique, avec un jeton granulaire limité au stage, révoqué dès la création ;
+toutes les versions suivantes passent par le trusted publishing OIDC, sans
+jeton.

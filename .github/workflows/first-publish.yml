@@ -1,0 +1,87 @@
+name: first-publish
+
+# Première publication uniquement : le paquet n'existe pas encore sur npm et
+# le trusted publishing OIDC ne peut pas le créer. La version est mise en
+# file par npm stage publish avec un jeton granulaire "stage only" ; elle ne
+# devient publique qu'après approbation 2FA d'un mainteneur. Voir RELEASING.md.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  # Refuse tout ref autre qu'un tag vX.Y.Z avant que le job publish
+  # n'accède à l'environnement npm-release et à son secret.
+  ref-guard:
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: ref is a vX.Y.Z tag
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          if [[ ! "$REF" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::ref $REF is not a tag vX.Y.Z; dispatch this workflow on the release tag"
+            exit 1
+          fi
+
+  publish:
+    needs: ref-guard
+    runs-on: ubuntu-latest
+    environment: npm-release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          # Pas de cache partagé dans un workflow qui publie : un cache empoisonné finirait dans le paquet.
+          registry-url: "https://registry.npmjs.org"
+      - name: npm 11.15.0 exactly (staged publishing)
+        run: |
+          npm install --global npm@11.15.0
+          test "$(npm --version)" = "11.15.0"
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run knip
+      - run: npm run build
+      - run: npm run test:cov
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm pack --dry-run
+      - name: tag matches package version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          pkg="$(node -p "require('./package.json').version")"
+          test "$tag" = "$pkg" || { echo "tag v$tag != version $pkg"; exit 1; }
+      - name: tagged commit is contained in main
+        run: |
+          git fetch --no-tags origin main:refs/remotes/origin/main
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main || {
+            echo "tagged commit is not an ancestor of main"
+            exit 1
+          }
+      - name: package does not exist yet on the registry
+        run: |
+          name="$(node -p "require('./package.json').name")"
+          empty_rc="$(mktemp)"
+          if out="$(npm view "$name" name --userconfig "$empty_rc" --registry https://registry.npmjs.org/ 2>&1)"; then
+            echo "::error::$name already exists on the registry; use release.yml (trusted publishing) instead"
+            exit 1
+          fi
+          if ! grep -q "E404" <<<"$out"; then
+            echo "$out"
+            echo "::error::could not determine whether $name exists on the registry"
+            exit 1
+          fi
+          echo "$name is not on the registry yet"
+      - name: stage publish (stage-only token + provenance)
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_STAGE_TOKEN }}
+        run: |
+          test -n "$NODE_AUTH_TOKEN" || { echo "::error::secret NPM_STAGE_TOKEN is missing in environment npm-release"; exit 1; }
+          npm stage publish --provenance --access public --tag latest

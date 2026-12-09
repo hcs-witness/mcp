@@ -13,6 +13,11 @@ permissions:
 
 jobs:
   publish:
+    # Désactivé tant que le paquet n'existe pas sur npm : le trusted
+    # publishing ne peut pas le créer (première version par first-publish.yml).
+    # Passer la variable de dépôt NPM_TRUSTED_PUBLISHING à true une fois le
+    # publieur de confiance configuré ; sinon le job est ignoré, sans échec.
+    if: vars.NPM_TRUSTED_PUBLISHING == 'true'
     runs-on: ubuntu-latest
     environment: npm-release
     steps:
@@ -22,7 +27,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-          cache: npm
+          # Pas de cache partagé dans un workflow qui publie : un cache empoisonné finirait dans le paquet.
       - name: npm 11.5.1 exactly (trusted publishing)
         run: |
           npm install --global npm@11.5.1
