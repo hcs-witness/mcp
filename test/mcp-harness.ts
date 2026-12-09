@@ -206,7 +206,7 @@ export class McpTestClient {
     try {
       await this.transport.close();
     } catch {
-      // Déjà fermé par closeClientTransport dans certains scénarios.
+      // Already closed by closeClientTransport in some scenarios.
     }
     await this.server.close();
   }

@@ -208,7 +208,7 @@ function executeBehavior(
       request.socket.destroy();
       return;
     }
-    // kind "hang" : aucune réponse, pour vérifier l'échec fermé sur délai.
+    // kind "hang": no response, to check the fail-closed behavior on timeout.
   };
 
   if (behavior.delayMs === undefined) {

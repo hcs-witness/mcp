@@ -8,9 +8,9 @@ updates:
       dependencies:
         patterns: ["*"]
     ignore:
-      # typescript-eslint exige une plage de typescript compatible : une
-      # majeure de typescript peut casser npm ci tant que la peer range
-      # n'est pas élargie en amont.
+      # typescript-eslint requires a compatible typescript range: a
+      # typescript major can break npm ci until the peer range is
+      # widened upstream.
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions

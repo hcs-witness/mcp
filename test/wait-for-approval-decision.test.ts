@@ -489,12 +489,12 @@ describe("wait_for_approval_decision cancellation", () => {
       await mcp.cancelRequest(call.id);
       await flushEventLoop(12);
 
-      // Le SDK ne répond plus à une requête annulée : la preuve d'arrêt
-      // est dans les effets de bord, pas dans l'issue de l'appel.
+      // The SDK no longer answers a cancelled request: the proof of
+      // stopping lies in the side effects, not in the call outcome.
       expect(clock.pendingSleepers).toBe(0);
       expect(api.requests.length).toBe(1);
 
-      // Même en pilotant l'horloge très loin, la boucle est morte.
+      // Even when driving the clock very far, the loop is dead.
       clock.advance(120_000);
       await flushEventLoop(12);
       expect(api.requests.length).toBe(1);
@@ -520,7 +520,7 @@ describe("wait_for_approval_decision cancellation", () => {
       await flushEventLoop();
       expect(api.requests.length).toBe(1);
 
-      // La sonde en vol est adossée à un minuteur d'échéance visible.
+      // The in-flight probe is backed by a visible deadline timer.
       expect(clock.pendingSleepers).toBe(1);
 
       await mcp.cancelRequest(call.id);
@@ -617,8 +617,8 @@ describe("wait_for_approval_decision progress notifications", () => {
       await driveUntilSettled(clock, outcomePromise);
       const outcome = await outcomePromise;
 
-      // Les notifications de progression sont interrompues, mais l'attente
-      // va jusqu'au bout et plusieurs sondes partent.
+      // Progress notifications are interrupted, but the wait runs
+      // to the end and several probes go out.
       expect(outcome.result?.isError).toBeUndefined();
       expect(outcome.result?.structuredContent).toMatchObject({
         status: "pending",

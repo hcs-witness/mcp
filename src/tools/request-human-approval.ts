@@ -15,10 +15,10 @@ const CONTEXT_MAX_BYTES = 16 * 1024;
 const actionSchema = z.string().regex(/^[a-z0-9]+(?:\.[a-z0-9_]+){1,5}$/);
 const subjectRefSchema = z.string().min(1).max(256);
 
-/* Exclusivité subject_ref/subject_refs volontairement absente du schéma :
- * c'est une règle locale de l'outil (INVALID_SUBJECT_SELECTION), pas une
- * erreur de validation de protocole. L'unicité de subject_refs est en
- * revanche une propriété du schéma déclaré (« 2-5 distincts »). */
+/* subject_ref/subject_refs exclusivity is deliberately absent from the
+ * schema: it is a local rule of the tool (INVALID_SUBJECT_SELECTION), not a
+ * protocol validation error. The uniqueness of subject_refs, on the other
+ * hand, is a property of the declared schema ("2-5 distinct"). */
 export const requestHumanApprovalInputSchema = z
   .strictObject({
     action: actionSchema,

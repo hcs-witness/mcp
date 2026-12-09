@@ -1,9 +1,9 @@
 name: first-publish
 
-# Première publication uniquement : le paquet n'existe pas encore sur npm et
-# le trusted publishing OIDC ne peut pas le créer. La version est mise en
-# file par npm stage publish avec un jeton granulaire "stage only" ; elle ne
-# devient publique qu'après approbation 2FA d'un mainteneur. Voir RELEASING.md.
+# First publication only: the package does not exist on npm yet and OIDC
+# trusted publishing cannot create it. The version is staged by
+# npm stage publish with a "stage only" granular token; it only becomes
+# public after 2FA approval by a maintainer. See RELEASING.md.
 on:
   workflow_dispatch:
 
@@ -12,8 +12,8 @@ permissions:
   id-token: write
 
 jobs:
-  # Refuse tout ref autre qu'un tag vX.Y.Z avant que le job publish
-  # n'accède à l'environnement npm-release et à son secret.
+  # Refuses any ref other than a vX.Y.Z tag before the publish job
+  # reaches the npm-release environment and its secret.
   ref-guard:
     runs-on: ubuntu-latest
     permissions: {}
@@ -38,7 +38,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-          # Pas de cache partagé dans un workflow qui publie : un cache empoisonné finirait dans le paquet.
+          # No shared cache in a workflow that publishes: a poisoned cache would end up in the package.
           registry-url: "https://registry.npmjs.org"
       - name: npm 11.15.0 exactly (staged publishing)
         run: |

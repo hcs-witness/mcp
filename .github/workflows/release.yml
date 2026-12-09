@@ -6,17 +6,17 @@ on:
       - "v[0-9]+.[0-9]+.[0-9]+"
       - "v[0-9]+.[0-9]+.[0-9]+-*"
 
-# Trusted publishing npm via OIDC : aucun jeton npm n'existe.
+# npm trusted publishing via OIDC: no npm token exists.
 permissions:
   contents: read
   id-token: write
 
 jobs:
   publish:
-    # Désactivé tant que le paquet n'existe pas sur npm : le trusted
-    # publishing ne peut pas le créer (première version par first-publish.yml).
-    # Passer la variable de dépôt NPM_TRUSTED_PUBLISHING à true une fois le
-    # publieur de confiance configuré ; sinon le job est ignoré, sans échec.
+    # Disabled as long as the package does not exist on npm: trusted
+    # publishing cannot create it (first version via first-publish.yml).
+    # Set the repository variable NPM_TRUSTED_PUBLISHING to true once the
+    # trusted publisher is configured; otherwise the job is skipped, without failing.
     if: vars.NPM_TRUSTED_PUBLISHING == 'true'
     runs-on: ubuntu-latest
     environment: npm-release
@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-          # Pas de cache partagé dans un workflow qui publie : un cache empoisonné finirait dans le paquet.
+          # No shared cache in a workflow that publishes: a poisoned cache would end up in the package.
       - name: npm 11.5.1 exactly (trusted publishing)
         run: |
           npm install --global npm@11.5.1

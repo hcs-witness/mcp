@@ -28,9 +28,9 @@ const waitStatusSchema = z.enum([
   "expired",
 ]);
 
-/* Exclusivité approval_id/batch_id volontairement absente du schéma :
- * c'est une règle locale de l'outil (INVALID_ID_SELECTION), pas une erreur
- * de validation de protocole. */
+/* approval_id/batch_id exclusivity is deliberately absent from the schema:
+ * it is a local rule of the tool (INVALID_ID_SELECTION), not a protocol
+ * validation error. */
 export const waitForApprovalDecisionInputSchema = z.strictObject({
   approval_id: z
     .string()
@@ -209,8 +209,8 @@ async function handleWaitForApprovalDecision(
     };
   } catch (error) {
     if (error instanceof WitnessRequestAbortedError) {
-      // Requête annulée par le client : sa réponse est de toute façon
-      // ignorée ; il n'existe pas de projection fidèle pour ce cas.
+      // Request cancelled by the client: its response is ignored anyway;
+      // there is no faithful projection for this case.
       throw error;
     }
     return errorToolResult(projectToolError(error));
@@ -243,8 +243,8 @@ export function registerWaitForApprovalDecisionTool(
                     params: { progressToken, progress, total },
                   })
                   .catch(() => {
-                    // La progression est une aide facultative : une
-                    // notification perdue ne doit jamais casser l'attente.
+                    // Progress is an optional aid: a lost
+                    // notification must never break the wait.
                   });
               },
             }),

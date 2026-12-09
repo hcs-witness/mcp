@@ -165,7 +165,7 @@ describe("pollForTerminal wait sequence", () => {
     await driveUntilSettled(clock, outcome);
     const result = await outcome;
 
-    // t0, t1, t3 puis l'attente de 5 s est rognée à 4 s : échéance à t7.
+    // t0, t1, t3, then the 5 s wait is trimmed to 4 s: deadline at t7.
     expect(probeTimes).toEqual([0, 1_000, 3_000]);
     expect(result.waitedSeconds).toBe(7);
     expect(clock.now()).toBeLessThanOrEqual(8_000);
@@ -459,9 +459,9 @@ describe("pollForTerminal edge timing", () => {
       timing: clock.timing,
     });
     await flushEventLoop(4);
-    // L'annulation tombe après la fin du premier sommeil mais avant que la
-    // boucle ne reprenne : la sonde suivante est liée à un signal déjà
-    // annulé, puis le sommeil suivant rejette immédiatement.
+    // The cancellation lands after the first sleep ends but before the
+    // loop resumes: the next probe is bound to an already aborted signal,
+    // then the next sleep rejects immediately.
     clock.advance(1_000);
     controller.abort();
     await expect(outcome).rejects.toBeInstanceOf(WitnessRequestAbortedError);
@@ -477,7 +477,7 @@ describe("pollForTerminal edge timing", () => {
         if (call === 1) {
           return pendingValue();
         }
-        // Sonde lente mais dans les temps : 4 s consommées sur le budget.
+        // Slow but timely probe: 4 s of the budget consumed.
         await clock.timing.sleep(4_000, signal);
         return pendingValue();
       },

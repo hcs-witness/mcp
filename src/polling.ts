@@ -115,11 +115,11 @@ function linkProbeSignal(
 }
 
 /**
- * Sonde une ressource jusqu'à un statut terminal ou l'échéance, sans jamais
- * dépasser le budget : chaque requête est interrompue au plus tard à
- * l'échéance et aucune attente ne dort au-delà. Si l'échéance survient avant
- * la première réponse exploitable, l'échec est PLATFORM_TIMEOUT : inventer
- * un statut serait une donnée fabriquée.
+ * Polls a resource until a terminal status or the deadline, never exceeding
+ * the budget: each request is aborted at the deadline at the latest and no
+ * wait sleeps beyond it. If the deadline passes before the first usable
+ * response, the failure is PLATFORM_TIMEOUT: inventing a status would be
+ * fabricated data.
  */
 export async function pollForTerminal<T>(
   options: PollOptions<T>,

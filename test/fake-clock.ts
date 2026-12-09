@@ -8,9 +8,9 @@ interface Sleeper {
 }
 
 /**
- * Horloge pilotée pour les tests d'attente : le temps n'avance que par
- * advance(), les sommeils ne coûtent aucune attente réelle et les dormeurs
- * restants sont comptables pour prouver l'absence de minuteur survivant.
+ * Driven clock for wait tests: time only moves forward through advance(),
+ * sleeps cost no real waiting and the remaining sleepers are counted to
+ * prove that no timer survives.
  */
 export class FakeClock {
   private currentTime = 0;
@@ -75,8 +75,8 @@ export class FakeClock {
   }
 }
 
-/** Vide la file des microtâches et quelques tours de boucle d'événements
- * réels pour laisser les sondes HTTP locales aboutir. */
+/** Drains the microtask queue and a few real event loop turns to let the
+ * local HTTP probes complete. */
 export async function flushEventLoop(turns = 8): Promise<void> {
   for (let index = 0; index < turns; index += 1) {
     await new Promise((resolve) => {
@@ -85,9 +85,8 @@ export async function flushEventLoop(turns = 8): Promise<void> {
   }
 }
 
-/** Pilote l'horloge par petits pas jusqu'à l'issue de la promesse, en
- * laissant les microtâches et les sondes HTTP locales aboutir entre deux
- * pas. */
+/** Drives the clock in small steps until the promise settles, letting the
+ * microtasks and the local HTTP probes complete between two steps. */
 export async function driveUntilSettled(
   clock: FakeClock,
   outcome: Promise<unknown>,

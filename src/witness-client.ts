@@ -217,7 +217,7 @@ async function readResponseText(response: Response): Promise<string> {
       try {
         await reader.cancel();
       } catch {
-        // La coupure du flux est déjà signalée comme réponse inattendue.
+        // The stream cut is already reported as an unexpected response.
       }
       throw unexpectedResponse();
     }

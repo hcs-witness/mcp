@@ -7,9 +7,9 @@ const outcome = runStartup(process.env, (text) => {
 if (outcome.kind === "failed") {
   process.exitCode = outcome.exitCode;
 } else {
-  // L'arrêt propre suit : la fermeture du transport annule les requêtes
-  // en cours, les minuteurs du sondage sont soldés et le processus sort
-  // naturellement avec le code 0 quand il ne reste plus rien de vivant.
+  // Clean shutdown follows: closing the transport cancels in-flight
+  // requests, the polling timers are settled and the process exits
+  // naturally with code 0 once nothing is left alive.
   const shutdown = (): void => {
     void outcome.close();
   };
