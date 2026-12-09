@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "HCS Witness MCP server"
+version: 1.0.0
+license: Apache-2.0
+repository-code: "https://github.com/hcs-witness/mcp"
+url: "https://witness.hcs-u7.com"
+authors:
+  - given-names: Benjamin
+    family-names: Barrère
+    orcid: "https://orcid.org/0009-0009-0250-3457"
+    affiliation: AI Solution
